@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dragon Ball Z: Ki Clash 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071326;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;text-shadow:0 2px 5px #000}
+.panel{background:#071326b8;border:1px solid #ffffff35;border-radius:12px;padding:9px 12px;backdrop-filter:blur(6px);font-weight:700;font-size:13px}
+#bars{position:fixed;top:68px;left:12px;right:12px;display:flex;gap:10px;pointer-events:none}
+.barwrap{flex:1;background:#111a2c;border:1px solid #ffffff55;border-radius:20px;height:13px;overflow:hidden}
+.bar{height:100%;width:100%;background:linear-gradient(90deg,#ffb52e,#ff4e35);transition:width .2s}
+#enemybar{background:linear-gradient(90deg,#ff4e6d,#a90035)}
+#message{position:fixed;top:100px;left:50%;transform:translateX(-50%);background:#071326c9;border-radius:12px;padding:8px 14px;font-weight:700;text-align:center;max-width:90%;pointer-events:none}
+#controls{position:fixed;bottom:16px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 16px;gap:12px}
+.pad{display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:48px 48px;gap:5px}
+button{border:1px solid #ffffff55;background:#122747df;color:white;border-radius:12px;font-size:18px;font-weight:800;touch-action:none;box-shadow:0 3px 12px #0007}
+button:active{background:#2865a9}
+.pad button:nth-child(1){grid-column:2}.pad button:nth-child(2){grid-column:1;grid-row:2}.pad button:nth-child(3){grid-column:2;grid-row:2}.pad button:nth-child(4){grid-column:3;grid-row:2}
+.actions{display:flex;gap:8px}.actions button{min-width:76px;height:54px;padding:0 12px;font-size:13px}
+#blast{background:#1558a8}#restart{background:#6b2935}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#061020bb;padding:24px}
+#card{max-width:390px;text-align:center;background:#0b1b35ed;border:1px solid #ffffff35;border-radius:20px;padding:24px;box-shadow:0 12px 50px #0009}
+#card h1{margin:0 0 8px;font-size:28px}#card p{color:#d5e4ff;line-height:1.5}
+#start{background:#ff9c27;color:#211000;border:0;padding:13px 24px;font-size:16px}
+.small{font-size:11px;color:#b9c9e4}
+@media(min-width:800px){.pad{grid-template-columns:64px 64px 64px;grid-template-rows:56px 56px}.actions button{height:62px;min-width:100px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="panel">🐉 GOKU · <span id="stage">STAGE 1</span></div>
+ <div class="panel"><span id="villain">SAIBAMAN</span></div>
+ <div class="panel">⚡ KI <span id="ki">3</span> · SCORE <span id="score">0</span></div>
+</div>
+<div id="bars"><div class="barwrap"><div class="bar" id="hpbar"></div></div><div class="barwrap"><div class="bar" id="enemybar"></div></div></div>
+<div id="message">Collect glowing ki orbs. Blast the enemy!</div>
+<div id="controls">
+ <div class="pad">
+  <button data-move="up">▲</button><button data-move="left">◀</button><button data-move="down">▼</button><button data-move="right">▶</button>
+ </div>
+ <div class="actions"><button id="blast">KI BLAST</button><button id="restart">RESET</button></div>
+</div>
+<div id="overlay"><div id="card"><h1>KI CLASH 3D</h1><p>Play as Goku in a 3D arena. Collect glowing ki, dodge your opponent, and fire ki blasts to clear each stage.</p><p class="small">Move with the arrow buttons or WASD / arrow keys. Tap KI BLAST or press Space.</p><button id="start">START FIGHT</button></div></div>
+<script>
+function bootGame(){
+(()=>{
+const host=document.getElementById('game');
+if(!window.THREE){document.getElementById('message').textContent='3D library could not load. Check your internet connection and reload.';return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x83bce8);scene.fog=new THREE.Fog(0x83bce8,18,38);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);camera.position.set(0,8,13);camera.lookAt(0,1,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9efff,0x5b4a37,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.5);sun.position.set(-5,10,7);sun.castShadow=true;scene.add(sun);
+const mat=(c,rough=.75,em=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,emissive:em,emissiveIntensity:em?1.2:0});
+const floor=new THREE.Mesh(new THREE.CylinderGeometry(8.2,8.2,.45,64),mat(0xb78a54));floor.position.y=-.25;floor.receiveShadow=true;scene.add(floor);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(7.8,.08,8,80),mat(0xf4d18b));ring.rotation.x=Math.PI/2;ring.position.y=.01;scene.add(ring);
+for(let i=0;i<12;i++){let a=i*Math.PI/6;let rock=new THREE.Mesh(new THREE.ConeGeometry(.55,1.5,5),mat(0x806b5d));rock.position.set(Math.cos(a)*9,-.1,Math.sin(a)*9);rock.rotation.z=(Math.random()-.5)*.3;scene.add(rock);}
+function fighter(colors,enemy=false){
+ const g=new THREE.Group();scene.add(g);
+ const skin=mat(0xffc28e),hair=mat(colors.hair),suit=mat(colors.suit),blue=mat(colors.trim),boot=mat(0x302e43);
+ function add(geo,m,x,y,z){let o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;}
+ add(new THREE.SphereGeometry(.43,20,16),skin,0,1.75,0);
+ // spiky hair
+ for(let i=0;i<7;i++){let spike=add(new THREE.ConeGeometry(.19,.62,6),hair,(i-3)*.18,2.18+(i%2)*.08,0);spike.rotation.z=(i-3)*-.23;}
+ add(new THREE.CylinderGeometry(.43,.36,.85,12),suit,0,1.05,0);
+ add(new THREE.SphereGeometry(.12,12,10),blue,0,1.22,.34);
+ for(let s of [-1,1]){
+  let arm=add(new THREE.CylinderGeometry(.14,.17,.78,10),suit,s*.52,1.12,0);arm.rotation.z=s*-.48;
+  add(new THREE.SphereGeometry(.17,12,10),skin,s*.74,.78,0);
+  let leg=add(new THREE.CylinderGeometry(.17,.2,.75,10),blue,s*.22,.38,0);leg.rotation.z=s*.08;
+  add(new THREE.BoxGeometry(.34,.2,.48),boot,s*.23,.08,.08);
+ }
+ if(enemy){let aura=new THREE.Mesh(new THREE.TorusGeometry(.7,.045,8,40),mat(0xff3155,.3,0xff123f));aura.position.y=1.2;g.add(aura);g.userData.aura=aura;}
+ return g;
+}
+let goku,enemy,orb,aura;const names=['SAIBAMAN','RADITZ','NAPPA','VEGETA','GULDO','RECOOME','CAPTAIN GINYU','FRIEZA','ANDROID 18','CELL','MAJIN BUU'];
+const enemyColors=[0x9bff48,0x342b36,0xb68b42,0x4c6edb,0x8c6b9d,0xd13d3d,0x6840a5,0x9b55dd,0xd7c18c,0x3b9b55,0xf07caa];
+let stage=0,ki=3,score=0,hp=100,eHp=100,active=false,ended=false,orbPos=new THREE.Vector3(2,0.7,-1),enemyPos=new THREE.Vector3(2,0,-2.5),playerPos=new THREE.Vector3(-2,0,2);
+function clearGroup(obj){if(obj){scene.remove(obj);obj.traverse?.(n=>{if(n.geometry)n.geometry.dispose();});}}
+function makeOrb(){if(orb)clearGroup(orb);orb=new THREE.Group();let core=new THREE.Mesh(new THREE.IcosahedronGeometry(.28,1),mat(0x72f5ff,.2,0x18dfff));orb.add(core);let glow=new THREE.Mesh(new THREE.SphereGeometry(.42,16,12),new THREE.MeshBasicMaterial({color:0x40eaff,transparent:true,opacity:.18}));orb.add(glow);orb.position.copy(orbPos);scene.add(orb);}
+function spawn(){
+ clearGroup(goku);clearGroup(enemy);goku=fighter({hair:0x17151a,suit:0xf07820,trim:0x174da8});enemy=fighter({hair:enemyColors[stage],suit:stage%2?0x5946a0:0x397e5b,trim:0xd9d9e8},true);
+ playerPos.set(-2,0,2);enemyPos.set(2,0,-2.5);goku.position.copy(playerPos);enemy.position.copy(enemyPos);
+ ki=3;hp=100;eHp=100;orbPos.set((Math.random()*5)-2.5,.7,(Math.random()*5)-2.5);makeOrb();updateHUD();msg('Collect the ki orb, then blast '+names[stage]+'!');
+}
+function msg(t){document.getElementById('message').textContent=t;}
+function updateHUD(){document.getElementById('stage').textContent='STAGE '+(stage+1);document.getElementById('villain').textContent=names[stage];document.getElementById('ki').textContent=ki;document.getElementById('score').textContent=score;document.getElementById('hpbar').style.width=hp+'%';document.getElementById('enemybar').style.width=eHp+'%';}
+function move(dx,dz){if(!active||ended)return;playerPos.x=THREE.MathUtils.clamp(playerPos.x+dx,-6.5,6.5);playerPos.z=THREE.MathUtils.clamp(playerPos.z+dz,-6.5,6.5);goku.position.set(playerPos.x,0,playerPos.z);goku.rotation.y=Math.atan2(dx,dz);if(playerPos.distanceTo(orbPos)<.9){ki+=2;score+=50;orbPos.set(Math.random()*7-3.5,.7,Math.random()*7-3.5);orb.position.copy(orbPos);msg('KI ORB COLLECTED +2 KI!');}if(playerPos.distanceTo(enemyPos)<1.2){hp=Math.max(0,hp-8);updateHUD();msg('The '+names[stage]+' hit you!');if(hp<=0)finish(false);}}
+function blast(){if(!active||ended)return;if(ki<=0){msg('No ki! Find the glowing orb.');return;}ki--;let dist=playerPos.distanceTo(enemyPos);if(dist<6.5){eHp=Math.max(0,eHp-34);score+=100;msg('DIRECT HIT! '+names[stage]+' takes damage.');}else{msg('Your ki blast missed! Get closer.');}let beam=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(0x42dfff,.2,0x00bfff));beam.position.set((playerPos.x+enemyPos.x)/2,1.2,(playerPos.z+enemyPos.z)/2);scene.add(beam);setTimeout(()=>clearGroup(beam),220);updateHUD();if(eHp<=0){score+=250;stage++;if(stage>=names.length){finish(true);}else{spawn();msg('STAGE CLEAR! '+names[stage]+' is next!');}}}
+function finish(win){ended=true;active=false;document.getElementById('overlay').style.display='flex';document.getElementById('card').innerHTML='<h1>'+(win?'EARTH IS SAFE!':'GOKU DOWN')+'</h1><p>'+ (win?'You defeated every villain. Legendary work!':'The enemy won this round. Train and try again!')+'</p><p>Final score: '+score+'</p><button id="start">PLAY AGAIN</button>';document.getElementById('start').onclick=()=>{stage=0;score=0;ended=false;spawn();document.getElementById('overlay').style.display='none';active=true;};}
+document.querySelectorAll('[data-move]').forEach(b=>{let dir=b.dataset.move;const fn=()=>({up:()=>move(0,-.65),down:()=>move(0,.65),left:()=>move(-.65,0),right:()=>move(.65,0)})()[dir]();b.addEventListener('pointerdown',e=>{e.preventDefault();fn();});});
+document.getElementById('blast').onclick=blast;document.getElementById('restart').onclick=()=>{stage=0;score=0;ended=false;spawn();active=true;document.getElementById('overlay').style.display='none';};
+document.getElementById('start').onclick=()=>{stage=0;score=0;ended=false;spawn();active=true;document.getElementById('overlay').style.display='none';};
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowup','w'].includes(k))move(0,-.65);if(['arrowdown','s'].includes(k))move(0,.65);if(['arrowleft','a'].includes(k))move(-.65,0);if(['arrowright','d'].includes(k))move(.65,0);if(k===' ')blast();});
+function animate(t){requestAnimationFrame(animate);if(goku){goku.position.y=Math.sin(t*.004)*.04;if(enemy){enemy.position.y=Math.sin(t*.004+1)*.05;enemy.rotation.y+=.002;}if(orb){orb.rotation.y+=.035;orb.position.y=.72+Math.sin(t*.004)*.13;}}camera.position.x=Math.sin(t*.00018)*.5;camera.lookAt(0,1,0);renderer.render(scene,camera);}
+spawn();animate(0);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+})();
+}
+function loadThree(urls){
+ const tryNext = (i) => {
+  if(i >= urls.length){
+   document.getElementById('message').textContent='Could not load the 3D engine. Connect to the internet, then reload this file in Safari or Chrome.';
+   const b=document.getElementById('start'); b.textContent='RELOAD GAME';
+   b.onclick=()=>location.reload();
+   return;
+  }
+  const script=document.createElement('script');
+  script.src=urls[i];
+  script.onload=()=>bootGame();
+  script.onerror=()=>tryNext(i+1);
+  document.head.appendChild(script);
+ };
+ tryNext(0);
+}
+document.getElementById('start').textContent='LOADING 3D...';
+loadThree([
+ 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js',
+ 'https://unpkg.com/three@0.160.0/build/three.min.js'
+]);
+</script>
+</body></html>
